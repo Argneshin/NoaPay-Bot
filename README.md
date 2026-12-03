@@ -1,5 +1,5 @@
 # 🤖 NoaPay Payment Bot (Go / Telego)
-<a herf="README.FA.MD">Persian docs<a/>
+
 Telegram storefront bot with NoaPay card-to-card payment gateway. Single-file Go, dual-mode runtime, SQLite, webhook signature verification, receipt upload, auto-reconcile.
 
 ## ✨ Features
