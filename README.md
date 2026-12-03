@@ -1,6 +1,20 @@
-# 🤖 NoaPay Payment Bot (Go / Telego)
+# 🤖 NoaPay Payment Bot in Go
 
 Telegram storefront bot with NoaPay card-to-card payment gateway. Single-file Go, dual-mode runtime, SQLite, webhook signature verification, receipt upload, auto-reconcile.
+
+[![AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.txt)
+[![Go](https://img.shields.io/badge/Go-1.21+-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+[![Telegram](https://img.shields.io/badge/Telegram-@Argneshin-26A5E4?logo=telegram&logoColor=white)](https://t.me/Argneshin)
+[![Contact](https://img.shields.io/badge/Contact-@DevParsi-26A5E4?logo=telegram&logoColor=white)](https://t.me/DevParsi)
+
+## 🚀 Quick Start
+
+[![Quick Start](https://img.shields.io/badge/🚀_Quick_Start-Install-2ea44f?style=for-the-badge)](#-install)
+[![Polling Mode](https://img.shields.io/badge/🔁_Polling-Run-blue?style=for-the-badge)](#-polling-mode)
+[![Webhook Mode](https://img.shields.io/badge/🌐_Webhook-Run-purple?style=for-the-badge)](#-webhook-mode)
+[![Telegram Channel](https://img.shields.io/badge/📢_Channel-@Argneshin-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/Argneshin)
+[![Support](https://img.shields.io/badge/💬_Support-@DevParsi-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/DevParsi)
+[![NoaPay Docs](https://img.shields.io/badge/📚_Docs-NoaPay-orange?style=for-the-badge)](https://noapay.org/docs)
 
 ## ✨ Features
 
@@ -46,7 +60,7 @@ NOAPAY_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxxxxxxxxxxxxxxxxx
 BOT_MODE=polling
 NOAPAY_BASE_URL=https://noapay.org
 UNIT_PRICE_TOMAN=1000
-PRODUCT_NAME=اشتراک ویژه
+PRODUCT_NAME=Premium Subscription
 DB_PATH=bot.db
 ```
 
@@ -70,7 +84,7 @@ NOAPAY_BASE_URL — https://noapay.org Gateway base
 NOAPAY_CALLBACK_URL — <public>/noapay/webhook Webhook URL
 DB_PATH — bot.db SQLite path
 UNIT_PRICE_TOMAN — 1000 Unit price
-PRODUCT_NAME — اشتراک Product name
+PRODUCT_NAME — Subscription Product name
 
 🔁 Polling Mode
 
@@ -111,10 +125,10 @@ Verify: curl https://noapay.org/api/v2 -H "X-API-Key: <KEY>" → enabled: true.
 
 ```
 /setcommands
-start - شروع
-order - خرید
-status - وضعیت سفارش‌ها
-help - راهنما
+start - Start
+order - Buy
+status - Order status
+help - Help
 ```
 
 🔄 Flow
@@ -131,13 +145,13 @@ help - راهنما
 Supported webhooks:
 
 Event Result
-order.receipt_sent under review
-invoice.confirmed ✅ paid
-invoice.completed ✅ paid
-invoice.rejected ❌ rejected
-invoice.expired ⏰ expired
-invoice.cancelled 🚫 cancelled
-order.partial_payment 💸 partial
+order.receipt_sent Under review
+invoice.confirmed ✅ Paid
+invoice.completed ✅ Paid
+invoice.rejected ❌ Rejected
+invoice.expired ⏰ Expired
+invoice.cancelled 🚫 Cancelled
+order.partial_payment 💸 Partial
 
 📊 Statuses
 
@@ -172,7 +186,7 @@ NoaPay webhook verification
 
 ```
 X-Starbot-Signature-V2: t=<unix>,v1=<hex>
-signed = "<t>.<rawBody>"
+signed   = "<t>.<rawBody>"
 expected = HMAC-SHA256(secret, signed)
 accept if |now - t| ≤ 300s and constant-time match
 ```
@@ -187,7 +201,7 @@ Never do this
 Verify over JSON.stringify(body) Use raw bytes
 Hex-decode the secret Use UTF-8 string as-is
 Use API Key as HMAC key Use Webhook Secret
-Mark paid on return_url Only on confirmed/completed webhook or GET status
+Mark paid on return_url Only on confirmed/completed webhook
 Show amount to user Show total_toman
 Floats for money int64 Toman
 Send Rial in amount Always Toman
@@ -263,11 +277,11 @@ API_KEY_PENDING_APPROVAL 403 Wait for approval
 CUSTOM_GATEWAY_DISABLED 403 Custom gateway not enabled
 PLATFORM_CARD_NOT_ALLOWED 403 Key locked to own-card
 INVALID_AMOUNT 400 Not a multiple of unit price
-OPEN_INVOICE_EXISTS 409 Existing open invoice (resolved by return_existing)
+OPEN_INVOICE_EXISTS 409 Existing open invoice
 IDEMPOTENCY_CONFLICT 409 Same key, different body
 RATE_LIMIT_EXCEEDED 429 Backoff and retry
 NO_CARDS_AVAILABLE 503 No receiving card
-NO_OWNER_CARDS / OWNER_CARDS_PENDING 503 Add approved card in dashboard
+NO_OWNER_CARDS / OWNER_CARDS_PENDING 503 Add approved card
 BOT_OFFLINE 503 Outside working hours
 INVOICE_EXPIRED 410 Invoice expired
 FILE_TOO_LARGE 413 Receipt >10MB
@@ -438,15 +452,15 @@ sudo systemctl start noapaybot
 
 🧭 Extending
 
-· 🎟️ Discount codes (reduce quantity or apply internal credit)
-· 📦 Fixed plans (1-month, 3-month) via preset quantity
-· 👥 Admin panel (/admin) for order view and manual reconcile
+· 🎟️ Discount codes
+· 📦 Fixed plans (1-month, 3-month)
+· 👥 Admin panel (/admin) for order view
 · 🔔 Admin notification on successful payment
 · 📊 Daily sales report to admin channel
-· 🔁 Auto-cancel expired invoices via POST /invoices/{id}/cancel
+· 🔁 Auto-cancel expired invoices
 · 🎁 Referral codes via customer_ref/metadata
 · 🌍 i18n
-· 🧪 Integration tests with httptest and mock NoaPay
+· 🧪 Integration tests with httptest
 
 Adding card_source: "own"
 
@@ -482,19 +496,26 @@ Frequent RATE_LIMIT_EXCEEDED High invoice volume 20/min limit; queue or wait
 
 🔗 Links
 
-· 📚 NoaPay docs (Persian): noapay.org/docs
-· 📢 NoaPay Telegram channel: @noapay
+https://t.me/Argneshin
+https://t.me/DevParsi
+https://noapay.org/docs
+
+· 📚 NoaPay docs: noapay.org/docs
+· 📢 NoaPay channel: @noapay
 · 🐹 Telego: github.com/mymmrac/telego
 · 📱 BotFather: @BotFather
-· 🗄️ SQLite Go driver: modernc.org/sqlite
+· 🗄️ SQLite Go: modernc.org/sqlite
 
 📄 License
 
-AGPL-3.0 — see LICENSE.
+AGPL-3.0 — LICENSE
 
-```
-Copyright © Argneshin · Made with Coffee & Coded by DevParsi
-Channel: t.me/Argneshin · Contact: @DevParsi
-```
+---
 
-```
+<div align="center">
+
+𝐂𝐨𝐩𝐲𝐫𝐢𝐠𝐡𝐭 © 𝐀𝐫𝐠𝐧𝐞𝐬𝐡𝐢𝐧 · 𝐌𝐚𝐝𝐞 𝐰𝐢𝐭𝐡 𝐂𝐨𝐟𝐟𝐞𝐞 & 𝐂𝐨𝐝𝐞𝐝 𝐛𝐲 𝐃𝐞𝐯𝐏𝐚𝐫𝐬𝐢
+
+Channel · Support
+
+</div>
