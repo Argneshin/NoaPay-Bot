@@ -1,533 +1,1303 @@
-🤖 ربات پرداخت NoaPay به زبان Go
+🤖 ربات پرداخت NoaPay با زبان Go
 
-ربات فروشگاهی تلگرام با درگاه پرداخت کارت‌به‌کارت NoaPay؛ با معماری تک‌فایل Go، دو حالت اجرا، دیتابیس SQLite، تأیید امضای وب‌هوک، آپلود رسید و ری‌کانسایل خودکار.
+یک ربات پرداخت تلگرامی قابل شخصی‌سازی که با Go، کتابخانه Telego و رابط برنامه‌نویسی NoaPay Custom Gateway API v2 ساخته شده است.
 
-<p align="center">
+یک پیاده‌سازی سبک و تک‌فایلی که برای استفاده مجدد در فروشگاه‌های تلگرامی، سرویس‌های اشتراکی، فروش محصولات دیجیتال و پروژه‌های مبتنی بر پرداخت طراحی شده است.
+
+<p align="left">
+  <a href="https://www.gnu.org/licenses/agpl-3.0">
+    <img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="AGPL-3.0 License">
+  </a>
+  <img src="https://img.shields.io/badge/Go-1.21%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.21+">
+  <img src="https://img.shields.io/badge/Version-2.0.0-success" alt="Version 2.0.0">
+  <img src="https://img.shields.io/badge/Telegram-Telego-26A5E4?logo=telegram&logoColor=white" alt="Telegram Telego">
+  <img src="https://img.shields.io/badge/Payment-NoaPay-635BFF" alt="NoaPay">
 </p>
-
-🚀 شروع سریع
-
-<p align="center">
+<p align="left">
+  <a href="https://t.me/Argneshin">
+    <img src="https://img.shields.io/badge/Telegram-Argneshin-26A5E4?logo=telegram&logoColor=white" alt="Argneshin">
+  </a>
+  <a href="https://t.me/DevParsi">
+    <img src="https://img.shields.io/badge/Contact-DevParsi-0088CC?logo=telegram&logoColor=white" alt="DevParsi">
+  </a>
 </p>
-
-✨ ویژگی‌ها
-
-* 🧩 تک‌فایل: تمام منطق برنامه در main.go
-* 🔁 دو حالت اجرا: BOT_MODE=polling یا BOT_MODE=webhook
-* 🔐 امضای درخواست v2: HMAC-SHA256، Timestamp و Nonce
-* 🛡️ تأیید وب‌هوک NoaPay: هدر X-Starbot-Signature-V2، پنجره اعتبار ۳۰۰ ثانیه و مقایسه Constant-Time
-* ♻️ Idempotency: جلوگیری از ایجاد فاکتور تکراری و Dedup با X-Starbot-Delivery
-* 📸 آپلود رسید پرداخت از تلگرام به NoaPay
-* ⏱️ ری‌کانسایل خودکار هر ۱۰ دقیقه
-* 💾 SQLite با درایور Pure Go و بدون نیاز به CGO
-* 🌐 مسیرهای HTTP: /tg/webhook، /noapay/webhook و /healthz
-* 🔄 Retry با Backoff برای خطاهای 429 و 5xx
-* 🇮🇷 پیام‌ها و وضعیت‌های فارسی
-* 🔢 محاسبات مالی با int64 و واحد تومان
-
-📦 پیش‌نیازها
-
-* Go 1.21 یا بالاتر
-* دسترسی به api.telegram.org و noapay.org
-* دامنه عمومی با HTTPS معتبر (برای دریافت وب‌هوک NoaPay)
-* ربات تلگرام ساخته‌شده با BotFather
-* API Key تأییدشده NoaPay و Webhook Secret
-
-🚀 نصب
-
-mkdir noapaybot && cd noapaybot
-# فایل main.go را در این مسیر قرار دهید
-go mod init noapaybot
-go get github.com/mymmrac/telego
-go get modernc.org/sqlite
-go build -o bot .
-
-تنظیم متغیرهای محیطی
-
-فایل .env:
-
-TELEGRAM_BOT_TOKEN=123456789:AAAaaaBBBbbbCCCcccDDDddd
-NOAPAY_API_KEY=a1b2c3d4e5f6...
-NOAPAY_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxxxxxxxxxxxxxxxxx
-BOT_MODE=polling
-NOAPAY_BASE_URL=https://noapay.org
-UNIT_PRICE_TOMAN=1000
-PRODUCT_NAME=اشتراک ویژه
-DB_PATH=bot.db
-
-اجرای برنامه:
-
-set -a
-source .env
-set +a
-./bot
-
-⚙️ متغیرهای محیطی
-
-متغیر	الزامی	پیش‌فرض	توضیحات
-TELEGRAM_BOT_TOKEN	بله	—	توکن دریافتی از BotFather
-NOAPAY_API_KEY	بله	—	کلید API شصت‌وچهار کاراکتری
-NOAPAY_WEBHOOK_SECRET	بله	—	کلید امضای درخواست و تأیید وب‌هوک
-BOT_MODE	خیر	polling	حالت اجرا: polling یا webhook
-WEBHOOK_PUBLIC_URL	در حالت Webhook	—	آدرس عمومی HTTPS ربات
-WEBHOOK_LISTEN_ADDR	خیر	:8080	آدرس شنود HTTP
-NOAPAY_BASE_URL	خیر	https://noapay.org	آدرس API درگاه
-NOAPAY_CALLBACK_URL	خیر	خودکار	آدرس وب‌هوک NoaPay
-DB_PATH	خیر	bot.db	مسیر دیتابیس SQLite
-UNIT_PRICE_TOMAN	خیر	1000	قیمت هر واحد به تومان
-PRODUCT_NAME	خیر	اشتراک ویژه	نام محصول
-
-🔁 حالت Polling
-
-در این حالت، ربات آپدیت‌های تلگرام را با Polling دریافت می‌کند.
-
-BOT_MODE=polling \
-TELEGRAM_BOT_TOKEN=... \
-NOAPAY_API_KEY=... \
-NOAPAY_WEBHOOK_SECRET=... \
-./bot
-
-نکته: برای دریافت وب‌هوک NoaPay همچنان به URL عمومی HTTPS نیاز دارید. می‌توانید از Nginx یا Cloudflare Tunnel برای اتصال به پورت 8080 استفاده کنید.
-
-🌐 حالت Webhook
-
-BOT_MODE=webhook \
-WEBHOOK_PUBLIC_URL=https://bot.example.com \
-TELEGRAM_BOT_TOKEN=... \
-NOAPAY_API_KEY=... \
-NOAPAY_WEBHOOK_SECRET=... \
-./bot
-
-مسیرهای HTTP
-
-مسیر	متد	کاربرد
-/tg/webhook	POST	دریافت آپدیت‌های تلگرام
-/noapay/webhook	POST	دریافت رویدادهای NoaPay
-/healthz	GET	بررسی سلامت برنامه
-
-🛠️ پیکربندی NoaPay
-
-۱. وارد پنل NoaPay شوید.
-
-۲. از بخش API Keys یک کلید جدید بسازید.
-
-۳. API Key و Webhook Secret را ذخیره کنید.
-
-۴. Return Host را روی دامنه ربات تنظیم کنید.
-
-۵. آدرس Webhook را تنظیم کنید:
-
-https://bot.example.com/noapay/webhook
-
-۶. کلید API را برای تأیید به پشتیبانی NoaPay ارسال کنید.
-
-۷. قابلیت Custom Gateway را برای API v2 فعال کنید.
-
-مستندات: NoaPay API Documentation
-
-🤖 پیکربندی BotFather
-
-دستورات زیر را در BotFather ثبت کنید:
-
-/setcommands
-start - شروع
-order - خرید
-status - وضعیت سفارش‌ها
-help - راهنما
-
-🔄 جریان کار
-
-/start
-   │
-   ▼
-انتخاب تعداد
-   │
-   ▼
-POST /api/v2/invoices
-   │
-   ▼
-نمایش کارت + مبلغ دقیق (total_toman) + لینک پرداخت
-   │
-   ▼
-واریز وجه توسط کاربر
-   │
-   ▼
-ارسال تصویر رسید
-   │
-   ▼
-POST /api/v2/invoices/{id}/receipt
-   │
-   ▼
-دریافت وب‌هوک NoaPay
-   │
-   ▼
-confirmed / completed
-   │
-   ▼
-تأیید پرداخت و اطلاع‌رسانی به کاربر
-
-رویدادهای پشتیبانی‌شده
-
-رویداد	نتیجه
-order.receipt_sent	رسید در حال بررسی
-invoice.confirmed	✅ پرداخت تأیید شد
-invoice.completed	✅ پرداخت تکمیل شد
-invoice.rejected	❌ پرداخت رد شد
-invoice.expired	⏰ فاکتور منقضی شد
-invoice.cancelled	🚫 فاکتور لغو شد
-order.partial_payment	💸 پرداخت ناقص
-
-📊 وضعیت سفارش‌ها
-
-وضعیت	معنی	نهایی
-created	در انتظار ساخت فاکتور	خیر
-awaiting_payment	منتظر پرداخت	خیر
-under_review	رسید در حال بررسی	خیر
-paid	پرداخت تأیید شده	بله
-rejected	پرداخت رد شده	بله
-expired	فاکتور منقضی شده	بله
-cancelled	فاکتور لغو شده	بله
-partial_payment	پرداخت ناقص	خیر
-
-توجه: در API v1 مقدار status: "paid" می‌تواند معنای متفاوتی از API v2 داشته باشد. این ربات از API v2 استفاده می‌کند و وضعیت پرداخت را بر اساس رویدادهای معتبر آن مدیریت می‌کند.
-
-🔒 امنیت
-
-امضای درخواست API v2
-
-ساختار Canonical:
-
-canonical = timestamp + "\n" + nonce + "\n" + METHOD + "\n"
-          + "/api/v2" + path + "\n" + sha256_hex(raw_body)
-signature = HMAC-SHA256(secret, canonical)
-
-هدر درخواست:
-
-X-Starbot-Request-Signature: v1=<hex>
-
-قواعد امنیتی:
-
-* Timestamp با پنجره اعتبار ±۳۰۰ ثانیه
-* Nonce یکتا با ۱۶ بایت داده تصادفی و نمایش Hex
-* استفاده مستقیم از Webhook Secret به‌عنوان رشته UTF-8
-* عدم استفاده از API Key به‌عنوان کلید HMAC
-
-تأیید وب‌هوک NoaPay
-
-هدر:
-
-X-Starbot-Signature-V2: t=<unix>,v1=<hex>
-
-ساختار امضا:
-
-signed   = "<t>.<rawBody>"
-expected = HMAC-SHA256(secret, signed)
-
-قواعد تأیید:
-
-* اعتبارسنجی Timestamp با پنجره ±۳۰۰ ثانیه
-* استفاده از بدنه خام درخواست (Raw Body)
-* مقایسه امضا به روش Constant-Time
-* رد درخواست نامعتبر با HTTP 401
-* جلوگیری از پردازش مجدد با X-Starbot-Delivery
-
-نکات امنیتی مهم
-
-❌ اشتباه	✅ روش صحیح
-امضا روی JSON بازسازی‌شده	امضا روی Raw Bytes
-Hex Decode کردن Secret	استفاده از رشته UTF-8
-استفاده از API Key برای HMAC	استفاده از Webhook Secret
-تأیید پرداخت با return_url	تأیید فقط با رویداد معتبر پرداخت
-نمایش amount به‌جای مبلغ نهایی	نمایش total_toman
-استفاده از Float برای پول	استفاده از int64
-ارسال مبلغ با واحد اشتباه	رعایت واحد مورد انتظار API
-قراردادن API Key در کلاینت	نگهداری در Environment
-استفاده از HTTP برای وب‌هوک	استفاده از HTTPS عمومی
-پردازش طولانی قبل از پاسخ وب‌هوک	پاسخ سریع و پردازش پس‌زمینه
-
-امنیت وب‌هوک تلگرام
-
-* تولید Secret Token تصادفی
-* بررسی هدر X-Telegram-Bot-Api-Secret-Token
-* رد درخواست‌های فاقد Secret معتبر با HTTP 403
-
-💾 دیتابیس
-
-دیتابیس از SQLite با WAL و busy_timeout استفاده می‌کند.
-
-جدول orders
-
-ستون	نوع	توضیحات
-id	INTEGER PK	شناسه داخلی
-user_tg_id	INTEGER	شناسه عددی کاربر تلگرام
-quantity	INTEGER	تعداد واحد
-amount_toman	INTEGER	مبلغ اولیه
-total_toman	INTEGER	مبلغ نهایی قابل پرداخت
-invoice_id	TEXT UNIQUE	شناسه فاکتور NoaPay v2
-external_ref	TEXT UNIQUE	شناسه داخلی سفارش
-status	TEXT	وضعیت سفارش
-reason	TEXT	دلیل رد یا لغو
-created_at	INTEGER	زمان ایجاد
-updated_at	INTEGER	آخرین بروزرسانی
-
-جدول deliveries
-
-ستون	نوع	توضیحات
-delivery_id	TEXT PK	شناسه X-Starbot-Delivery
-received_at	INTEGER	زمان دریافت
-
-جدول idem_keys
-
-جدول رزروشده برای مدیریت کلیدهای Idempotency؛ در نسخه فعلی به‌صورت پیش‌فرض استفاده نمی‌شود.
-
-🧪 تست امضای وب‌هوک
-
-func TestVerifyNoaPayWebhook(t *testing.T) {
-    secret := "noapay_test_secret_do_not_use"
-    ts := int64(1767225600)
-    body := []byte(`{"event":"invoice.confirmed","invoice_token":"abc123","order_code":"ORD1","status":"confirmed","quantity":1,"stars_count":1,"total_toman":"100007.00","metadata":"order-1001","timestamp":"2026-01-01T00:00:00.000Z"}`)
-    header := "t=1767225600,v1=486e7c661484f3cc0fda57067cf52684114e62fdafc10bcdcc4612da445ceb35"
-    if !VerifyNoaPayWebhook(body, header, secret, ts) {
-        t.Fatal("valid signature rejected")
-    }
-    if VerifyNoaPayWebhook(append(body, ' '), header, secret, ts) {
-        t.Fatal("tampered body accepted")
-    }
-    if VerifyNoaPayWebhook(body, header, secret, ts+400) {
-        t.Fatal("stale timestamp accepted")
-    }
-}
-
-اجرای تست:
-
-go test -v -run TestVerifyNoaPayWebhook
-
-⚠️ خطاهای رایج NoaPay
-
-Error Code	HTTP	راه‌حل
-INVALID_API_KEY	401	بررسی API Key
-API_KEY_DISABLED	401	فعال‌سازی کلید
-API_KEY_PENDING_APPROVAL	403	انتظار برای تأیید کلید
-CUSTOM_GATEWAY_DISABLED	403	فعال‌سازی Custom Gateway
-PLATFORM_CARD_NOT_ALLOWED	403	بررسی مجوز کارت
-INVALID_AMOUNT	400	بررسی مبلغ و Unit Price
-OPEN_INVOICE_EXISTS	409	بررسی فاکتور باز
-IDEMPOTENCY_CONFLICT	409	استفاده از کلید Idempotency صحیح
-RATE_LIMIT_EXCEEDED	429	Retry با Backoff
-NO_CARDS_AVAILABLE	503	بررسی کارت‌های دریافت‌کننده
-NO_OWNER_CARDS	503	افزودن کارت تأییدشده
-OWNER_CARDS_PENDING	503	انتظار برای تأیید کارت
-BOT_OFFLINE	503	بررسی وضعیت سرویس
-INVOICE_EXPIRED	410	ایجاد سفارش جدید
-FILE_TOO_LARGE	413	کاهش حجم رسید
-SIGNATURE_REQUIRED	401	ارسال امضای معتبر
-INVALID_SIGNATURE	401	بررسی Secret و امضا
-NONCE_REPLAYED	401	استفاده از Nonce جدید
-
-📈 مانیتورینگ
-
-لاگ‌ها در خروجی استاندارد (stdout) ثبت می‌شوند.
-
-نمونه:
-
-2026-12-03 12:34:56.789012 telegram webhook set to https://bot.example.com/tg/webhook
-2026-12-03 12:34:58.123456 HTTP listening on :8080
-2026-12-03 12:35:10.456789 webhook for unknown invoice "3f9c..."
-2026-12-03 12:35:12.789012 reconcile get 3f9c...: noapay 503 ...
-
-بررسی سلامت
-
-curl -sf http://localhost:8080/healthz && echo OK
-
-شمارش سفارش‌ها
-
-sqlite3 bot.db "SELECT status, COUNT(*) FROM orders GROUP BY status;"
-
-مشاهده آخرین سفارش‌ها
-
-sqlite3 bot.db "SELECT external_ref, total_toman, status, datetime(created_at,'unixepoch') FROM orders ORDER BY id DESC LIMIT 20;"
-
-🐧 استقرار با systemd
-
-فایل /etc/systemd/system/noapaybot.service:
-
-[Unit]
-Description=NoaPay Telegram Bot
-After=network-online.target
-Wants=network-online.target
-[Service]
-Type=simple
-User=noapay
-Group=noapay
-WorkingDirectory=/opt/noapaybot
-EnvironmentFile=/opt/noapaybot/.env
-ExecStart=/opt/noapaybot/bot
-Restart=on-failure
-RestartSec=5
-StandardOutput=journal
-StandardError=journal
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-ReadWritePaths=/opt/noapaybot
-PrivateTmp=true
-[Install]
-WantedBy=multi-user.target
-
-نصب و راه‌اندازی:
-
-sudo useradd -r -s /usr/sbin/nologin noapay
-sudo mkdir -p /opt/noapaybot
-sudo chown noapay:noapay /opt/noapaybot
-# کپی فایل bot و .env به مسیر برنامه
-sudo systemctl daemon-reload
-sudo systemctl enable --now noapaybot
-sudo journalctl -u noapaybot -f
-
-🌐 Nginx Reverse Proxy
-
-server {
-    listen 443 ssl http2;
-    server_name bot.example.com;
-    ssl_certificate /etc/letsencrypt/live/bot.example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/bot.example.com/privkey.pem;
-    location / {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 30s;
-    }
-}
-
-🐳 استقرار با Docker
-
-Dockerfile
-
-FROM golang:1.22-alpine AS build
-WORKDIR /src
-COPY go.mod go.sum ./
-RUN go mod download
-COPY main.go ./
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/bot .
-FROM gcr.io/distroless/static:nonroot
-WORKDIR /app
-COPY --from=build /out/bot /app/bot
-EXPOSE 8080
-USER nonroot:nonroot
-ENTRYPOINT ["/app/bot"]
-
-docker-compose.yml
-
-services:
-  noapaybot:
-    build: .
-    restart: unless-stopped
-    env_file:
-      - .env
-    ports:
-      - "8080:8080"
-    volumes:
-      - ./data:/app/data
-    environment:
-      DB_PATH: /app/data/bot.db
-
-راه‌اندازی:
-
-docker compose up -d --build
-docker compose logs -f
-
-💾 پشتیبان‌گیری و بازیابی
-
-تهیه نسخه پشتیبان سازگار با WAL
-
-sqlite3 bot.db ".backup '/backup/bot-$(date +%F).db'"
-
-پشتیبان‌گیری روزانه با Cron
-
-0 3 * * * sqlite3 /opt/noapaybot/bot.db ".backup '/backup/bot-$(date +\%F).db'" && find /backup -name 'bot-*.db' -mtime +30 -delete
-
-بازیابی
-
-sudo systemctl stop noapaybot
-cp /backup/bot-2026-12-03.db /opt/noapaybot/bot.db
-sudo chown noapay:noapay /opt/noapaybot/bot.db
-sudo systemctl start noapaybot
-
-🧭 توسعه‌های آینده
-
-* 🎟️ سیستم کد تخفیف
-* 📦 پلن‌های ثابت اشتراک
-* 👥 پنل مدیریت سفارش‌ها
-* 🔔 اعلان پرداخت موفق برای مدیر
-* 📊 گزارش فروش روزانه
-* 🔁 لغو خودکار فاکتورهای منقضی
-* 🎁 سیستم کد معرف
-* 🌍 پشتیبانی چندزبانه
-* 🧪 تست یکپارچه با httptest
-
-افزودن card_source: own
-
-در صورت دریافت خطای PLATFORM_CARD_NOT_ALLOWED:
-
-reqBody["card_source"] = "own"
-
-همچنین مقدار own_card_allowed: true را در پاسخ GET /api/v2 بررسی کنید.
-
-تغییر کارت
-
-func (n *NoaPay) ChangeCard(ctx context.Context, id string) (*V2Invoice, error) {
-    _, err := n.call(
-        ctx,
-        http.MethodPost,
-        "/invoices/"+id+"/change-card",
-        []byte("{}"),
-        "",
-    )
-    if err != nil {
-        return nil, err
-    }
-    return n.GetInvoice(ctx, id)
-}
-
-🆘 عیب‌یابی
-
-مشکل	علت احتمالی	راه‌حل
-ربات پاسخ نمی‌دهد	توکن اشتباه یا وب‌هوک ثبت نشده	بررسی getMe و وضعیت ربات
-401 invalid signature	Secret اشتباه یا تغییر بدنه	بررسی NOAPAY_WEBHOOK_SECRET
-403 CUSTOM_GATEWAY_DISABLED	درگاه سفارشی غیرفعال است	درخواست فعال‌سازی
-400 INVALID_AMOUNT	Unit Price نادرست	بررسی تنظیم قیمت
-فاکتور یافت نشد	فاکتور منقضی یا لغو شده	ایجاد سفارش جدید
-وب‌هوک دریافت نمی‌شود	URL غیرعمومی یا HTTP	استفاده از HTTPS عمومی
-NONCE_REPLAYED	Nonce تکراری	تولید Nonce جدید و بررسی ساعت سرور
-RATE_LIMIT_EXCEEDED	تعداد درخواست زیاد	استفاده از Backoff و محدودسازی درخواست‌ها
-
-🔗 لینک‌های مرتبط
-
-<p align="center">
-</p>
-
-* 📚 مستندات رسمی NoaPay
-* 📢 کانال تلگرام NoaPay
-* 🐹 کتابخانه Telego
-* 📱 ربات BotFather
-* 🗄️ SQLite Driver برای Go
-
-📄 مجوز
-
-این پروژه تحت مجوز GNU Affero General Public License v3.0 (AGPL-3.0) منتشر شده است.
-
-مشاهده متن کامل مجوز
 
 ⸻
 
+✨ معرفی
+
+ربات پرداخت NoaPay یک راهکار پرداخت قابل تنظیم برای تلگرام است که ربات‌های تلگرامی را به NoaPay Custom Gateway API v2 متصل می‌کند.
+
+این پروژه فرایند کامل پرداخت را مدیریت می‌کند؛ از ایجاد سفارش و ساخت فاکتور گرفته تا نمایش اطلاعات پرداخت، دریافت رسید، پردازش اعلان‌های پرداخت و همگام‌سازی وضعیت فاکتورها.
+
+این پروژه با هدف ارائه یک پیاده‌سازی تک‌فایلی با نام main.go طراحی شده است تا توسعه، استقرار، شخصی‌سازی و استفاده مجدد از آن در پروژه‌های دیگر آسان باشد.
+
+ویژگی‌های اصلی
+
+* پیاده‌سازی کامل در یک فایل Go.
+* پشتیبانی از دو حالت دریافت آپدیت تلگرام: Polling و Webhook.
+* اتصال به NoaPay Custom Gateway API v2.
+* امضای درخواست‌ها با HMAC-SHA256.
+* اعتبارسنجی امضای وب‌هوک‌های NoaPay.
+* ذخیره‌سازی پایدار اطلاعات با SQLite.
+* مدیریت سفارش‌ها و فاکتورها.
+* ایجاد فاکتور با قابلیت Idempotency.
+* ارسال و پردازش رسید پرداخت.
+* پشتیبانی از پرداخت‌های ناقص.
+* همگام‌سازی خودکار وضعیت فاکتورها.
+* تنظیم نام محصول و قیمت از طریق متغیرهای محیطی.
+* شخصی‌سازی پیام‌ها و رابط کاربری ربات.
+* محاسبات مالی مبتنی بر اعداد صحیح و واحد تومان.
+* پشتیبانی از مسیرهای HTTP برای سلامت سرویس و وب‌هوک‌ها.
+* خاموش‌شدن کنترل‌شده و تنظیمات سرور.
+
+⸻
+
+📋 فهرست مطالب
+
+* پیش‌نیازها
+* امکانات
+* معماری پروژه
+* نصب و راه‌اندازی
+* تنظیمات
+* اجرای ربات
+* تنظیم وب‌هوک
+* فرایند پرداخت
+* اتصال به NoaPay API v2
+* رویدادهای وب‌هوک
+* وضعیت‌های پرداخت
+* امنیت
+* پایگاه داده
+* مسیرهای HTTP
+* استقرار
+* مانیتورینگ
+* پشتیبان‌گیری و بازیابی
+* عیب‌یابی
+* شخصی‌سازی
+* توسعه
+* مجوز
+* اعتبارات
+
+⸻
+
+📋 پیش‌نیازها
+
+پیش‌نیاز	نسخه یا توضیحات
+Go	نسخه 1.21 یا جدیدتر
+ربات تلگرام	توکن دریافت‌شده از BotFather
+NoaPay	دسترسی تأییدشده به Custom Gateway API v2
+پایگاه داده	SQLite
+شبکه	دسترسی خروجی HTTPS
+حالت Webhook	آدرس عمومی HTTPS
+سیستم‌عامل	Linux، Windows یا macOS
+
+اطلاعات موردنیاز
+
+برای راه‌اندازی به موارد زیر نیاز دارید:
+
+1. توکن ربات تلگرام.
+2. کلید API سرویس NoaPay.
+3. کلید محرمانه وب‌هوک NoaPay.
+4. آدرس عمومی HTTPS برای دریافت اعلان‌های پرداخت، در صورت استفاده از وب‌هوک.
+
+نکته مهم: دریافت آپدیت‌های تلگرام از طریق Polling و دریافت وب‌هوک‌های NoaPay دو سازوکار مستقل هستند. فعال‌کردن Polling تلگرام به‌تنهایی یک آدرس HTTP عمومی برای دریافت اعلان‌های NoaPay ایجاد نمی‌کند.
+
+⸻
+
+🚀 امکانات
+
+اتصال به تلگرام
+
+* پشتیبانی از Long Polling.
+* پشتیبانی از Telegram Webhook.
+* مدیریت دستورات و Callback Queryها.
+* پشتیبانی از کیبوردهای Inline.
+* امکان تنظیم رابط کاربری ربات.
+* ارسال پیام‌های وضعیت سفارش و پرداخت.
+* دریافت رسید از طریق تلگرام.
+* پشتیبانی از پیام‌های فارسی.
+
+اتصال به NoaPay
+
+* پشتیبانی از NoaPay Custom Gateway API v2.
+* امضای درخواست‌های API.
+* ایجاد فاکتور.
+* دریافت اطلاعات فاکتور.
+* لغو فاکتور.
+* دریافت اطلاعات کارت پرداخت.
+* آپلود رسید پرداخت.
+* تغییر کارت در صورت پشتیبانی فاکتور.
+* مدیریت پرداخت ناقص.
+* همگام‌سازی وضعیت پرداخت.
+* بررسی دوره‌ای فاکتورها.
+
+پایگاه داده
+
+* ذخیره‌سازی با SQLite.
+* نگهداری سفارش‌ها و فاکتورها.
+* ثبت شناسه تحویل وب‌هوک‌ها.
+* نگهداری اطلاعات Idempotency.
+* مدیریت وضعیت سفارش‌ها.
+* حفظ اطلاعات پس از راه‌اندازی مجدد برنامه.
+
+امنیت
+
+* امضای درخواست‌ها با HMAC-SHA256.
+* اعتبارسنجی امضای وب‌هوک.
+* بررسی زمان ارسال درخواست.
+* جلوگیری از استفاده مجدد از Nonce.
+* مقایسه امن امضاها در زمان ثابت.
+* محدودیت اندازه درخواست‌ها و فایل‌های ارسالی.
+* نگهداری اطلاعات محرمانه در متغیرهای محیطی.
+* جلوگیری از پردازش رویدادهای تکراری.
+
+⸻
+
+🏗 معماری پروژه
+
+برنامه از یک فایل اصلی Go تشکیل شده است:
+
+noapay-payment-bot/
+├── main.go
+├── go.mod
+├── go.sum
+├── .env
+└── bot.db
+
+فایل	توضیحات
+main.go	پیاده‌سازی کامل ربات
+go.mod	وابستگی‌های پروژه Go
+go.sum	هش و اطلاعات اعتبارسنجی وابستگی‌ها
+.env	تنظیمات زمان اجرا
+bot.db	پایگاه داده SQLite
+
+برنامه با سه سرویس اصلی ارتباط برقرار می‌کند:
+
+                 Telegram Users
+                       |
+                       v
+                Telegram Bot API
+                       |
+                       v
+                 +-----------+
+                 |  Go Bot   |
+                 | main.go   |
+                 +-----------+
+                    /   \
+                   /     \
+                  v       v
+             SQLite DB   NoaPay API
+                            |
+                            v
+                     Payment Gateway
+                            |
+                            v
+                     NoaPay Webhook
+                            |
+                            v
+                        Go Bot
+
+⸻
+
+📦 نصب و راه‌اندازی
+
+۱. نصب Go
+
+نسخه موردنیاز Go را از نشانی زیر دریافت کنید:
+
+https://go.dev/dl/
+
+برای بررسی نصب:
+
+go version
+
+۲. ساخت پروژه
+
+mkdir noapay-payment-bot
+cd noapay-payment-bot
+go mod init noapay-payment-bot
+
+۳. نصب وابستگی‌ها
+
+go get github.com/mymmrac/telego
+go get modernc.org/sqlite
+
+۴. افزودن کد منبع
+
+فایل اصلی پروژه را ایجاد کنید:
+
+touch main.go
+
+سپس کد کامل برنامه را داخل فایل main.go قرار دهید.
+
+۵. ساخت فایل اجرایی
+
+go mod tidy
+go build -o noapay-bot .
+
+اجرای برنامه:
+
+./noapay-bot
+
+در Windows:
+
+go build -o noapay-bot.exe .
+.\noapay-bot.exe
+
+⸻
+
+⚙️ تنظیمات
+
+این ربات با هدف شخصی‌سازی از طریق متغیرهای محیطی طراحی شده است.
+
+برای تغییرات معمول مانند نام محصول، قیمت، واحد پول، پیام‌های ربات و تنظیمات اجرا، نیازی به تغییر کد منبع نخواهید داشت؛ مشروط به اینکه متغیر موردنظر در نسخه اجرایی پیاده‌سازی شده باشد.
+
+یک فایل با نام .env ایجاد کنید یا متغیرها را مستقیماً در محیط اجرای سرور تنظیم کنید.
+
+نمونه فایل .env
+
+# ==========================================
+# APPLICATION
+# ==========================================
+APP_ENV=production
+APP_NAME=NoaPay Payment Bot
+APP_VERSION=2.0.0
+LOG_LEVEL=info
+# ==========================================
+# TELEGRAM
+# ==========================================
+TELEGRAM_BOT_TOKEN=YOUR_TELEGRAM_BOT_TOKEN
+TELEGRAM_BOT_USERNAME=YourBotUsername
+BOT_MODE=polling
+BOT_NAME=My Store
+BOT_DESCRIPTION=Welcome to our online store.
+WELCOME_TEXT=Welcome! Choose a product to continue.
+# ==========================================
+# NOAPAY
+# ==========================================
+NOAPAY_API_KEY=YOUR_NOAPAY_API_KEY
+NOAPAY_WEBHOOK_SECRET=YOUR_NOAPAY_WEBHOOK_SECRET
+NOAPAY_BASE_URL=https://noapay.org
+NOAPAY_CALLBACK_URL=https://example.com/noapay/webhook
+NOAPAY_CARD_SOURCE=platform
+NOAPAY_ON_OPEN_INVOICE=reject
+NOAPAY_FEE_ON_USER=false
+NOAPAY_SPLIT_FEE=false
+# ==========================================
+# HTTP SERVER
+# ==========================================
+HTTP_ENABLED=true
+HTTP_LISTEN_ADDR=127.0.0.1:8080
+WEBHOOK_PUBLIC_URL=https://example.com
+WEBHOOK_SECRET=
+# ==========================================
+# DATABASE
+# ==========================================
+DB_PATH=bot.db
+# ==========================================
+# PRODUCT
+# ==========================================
+PRODUCT_NAME=Premium Subscription
+PRODUCT_DESCRIPTION=Premium access subscription
+UNIT_PRICE_TOMAN=100000
+CURRENCY_LABEL=تومان
+ORDER_MIN_QUANTITY=1
+ORDER_MAX_QUANTITY=100
+# ==========================================
+# RECONCILIATION
+# ==========================================
+RECONCILE_ENABLED=true
+RECONCILE_INTERVAL=10m
+# ==========================================
+# UPLOADS
+# ==========================================
+MAX_RECEIPT_SIZE=10485760
+
+توجه: متغیرهای بالا قرارداد پیشنهادی برای رابط تنظیمات پروژه هستند. فقط متغیرهایی که واقعاً در نسخه اجرایی main.go خوانده و پردازش می‌شوند، اثر خواهند داشت. پیش از اتکا به تنظیمات اختیاری، تعریف متغیرها در کد را بررسی کنید.
+
+متغیرهای محیطی
+
+تنظیمات برنامه
+
+متغیر	توضیحات	نمونه
+APP_ENV	محیط اجرای برنامه	production
+APP_NAME	نام برنامه	NoaPay Payment Bot
+APP_VERSION	نسخه برنامه	2.0.0
+LOG_LEVEL	سطح ثبت گزارش‌ها	info
+
+تنظیمات تلگرام
+
+متغیر	توضیحات
+TELEGRAM_BOT_TOKEN	توکن ربات تلگرام
+TELEGRAM_BOT_USERNAME	نام کاربری ربات
+BOT_MODE	حالت اجرا؛ polling یا webhook
+BOT_NAME	نام نمایشی ربات
+BOT_DESCRIPTION	توضیحات ربات
+WELCOME_TEXT	پیام خوش‌آمدگویی
+
+تنظیمات NoaPay
+
+متغیر	توضیحات
+NOAPAY_API_KEY	کلید API سرویس NoaPay
+NOAPAY_WEBHOOK_SECRET	کلید محرمانه امضا و وب‌هوک
+NOAPAY_BASE_URL	آدرس پایه API
+NOAPAY_CALLBACK_URL	آدرس عمومی دریافت وب‌هوک
+NOAPAY_CARD_SOURCE	منبع کارت؛ platform یا own
+NOAPAY_ON_OPEN_INVOICE	رفتار هنگام وجود فاکتور باز
+NOAPAY_FEE_ON_USER	انتقال کارمزد به کاربر
+NOAPAY_SPLIT_FEE	تقسیم کارمزد
+
+سرور HTTP
+
+متغیر	توضیحات
+HTTP_ENABLED	فعال‌سازی سرور HTTP
+HTTP_LISTEN_ADDR	آدرس و پورت اتصال سرور
+WEBHOOK_PUBLIC_URL	آدرس عمومی پایه
+WEBHOOK_SECRET	کلید اختیاری وب‌هوک تلگرام، در صورت پیاده‌سازی
+
+پایگاه داده
+
+متغیر	توضیحات
+DB_PATH	مسیر فایل پایگاه داده SQLite
+
+محصول
+
+متغیر	توضیحات
+PRODUCT_NAME	نام محصول
+PRODUCT_DESCRIPTION	توضیحات محصول
+UNIT_PRICE_TOMAN	قیمت هر واحد به تومان
+CURRENCY_LABEL	عنوان واحد پول
+ORDER_MIN_QUANTITY	حداقل تعداد سفارش
+ORDER_MAX_QUANTITY	حداکثر تعداد سفارش
+
+همگام‌سازی و آپلود
+
+متغیر	توضیحات
+RECONCILE_ENABLED	فعال‌سازی بررسی دوره‌ای فاکتورها
+RECONCILE_INTERVAL	فاصله زمانی بررسی فاکتورها
+MAX_RECEIPT_SIZE	حداکثر اندازه فایل رسید برحسب بایت
+
+محاسبات مالی
+
+تمام محاسبات مالی باید با اعداد صحیح انجام شوند.
+
+برای مثال:
+
+UNIT_PRICE_TOMAN=100000
+
+برای سفارش سه عدد:
+
+100,000 × 3 = 300,000 Toman
+
+برای مقادیر مالی از محاسبات اعشاری شناور استفاده نکنید.
+
+⸻
+
+▶️ اجرای ربات
+
+برنامه از دو حالت دریافت آپدیت‌های تلگرام پشتیبانی می‌کند.
+
+حالت Polling
+
+BOT_MODE=polling
+
+اجرای برنامه:
+
+./noapay-bot
+
+در این حالت، برنامه آپدیت‌های تلگرام را با استفاده از Long Polling دریافت می‌کند.
+
+وب‌هوک‌های NoaPay همچنان به سرور HTTP نیاز دارند.
+
+برای دریافت اعلان‌های لحظه‌ای پرداخت، برنامه باید یک مسیر HTTP عمومی و قابل دسترس از طریق HTTPS داشته باشد و آدرس Callback به آن اشاره کند.
+
+اگر وب‌هوک پیکربندی نشده باشد، می‌توان از قابلیت Reconciliation به‌عنوان روش جایگزین برای همگام‌سازی وضعیت فاکتورها استفاده کرد؛ البته به شرطی که این قابلیت در نسخه اجرایی فعال و پیاده‌سازی شده باشد.
+
+حالت Telegram Webhook
+
+BOT_MODE=webhook
+
+در این حالت، تلگرام آپدیت‌ها را به آدرس وب‌هوک تنظیم‌شده ارسال می‌کند.
+
+موارد موردنیاز:
+
+* دامنه عمومی با HTTPS.
+* آدرس معتبر برای وب‌هوک تلگرام.
+* سرور HTTP در دسترس.
+* تنظیم صحیح Reverse Proxy.
+
+تنظیم وب‌هوک تلگرام و وب‌هوک NoaPay دو فرایند مستقل هستند.
+
+⸻
+
+🌐 تنظیم وب‌هوک
+
+وب‌هوک تلگرام
+
+تلگرام آپدیت‌ها را از طریق وب‌هوک به برنامه ارسال می‌کند.
+
+مسیر وب‌هوک باید:
+
+* از طریق HTTPS در دسترس باشد.
+* درخواست‌های POST تلگرام را دریافت کند.
+* درخواست‌ها را به شکل مناسب اعتبارسنجی کند.
+* در زمان مناسب پاسخ دهد.
+* خطاهای داخلی را افشا نکند.
+
+وب‌هوک NoaPay
+
+NoaPay رویدادهای پرداخت را به مسیر زیر ارسال می‌کند:
+
+POST /noapay/webhook
+
+نمونه آدرس Callback:
+
+https://example.com/noapay/webhook
+
+این آدرس باید از اینترنت و از طریق HTTPS قابل دسترسی باشد.
+
+نکته مهم در استقرار
+
+حتی اگر ربات تلگرام در حالت Polling اجرا شود، مسیر وب‌هوک NoaPay باید در دسترس باقی بماند.
+
+معماری معمول استقرار:
+
+Telegram Polling
+       |
+       v
+    Go Bot
+       |
+       +------ NoaPay API
+       |
+       +------ HTTP Server
+                    |
+                    v
+             /noapay/webhook
+
+⸻
+
+💳 فرایند پرداخت
+
+روند معمول پرداخت به شکل زیر است:
+
+/start
+   |
+   v
+Select Product
+   |
+   v
+Choose Quantity
+   |
+   v
+Create Order
+   |
+   v
+Create NoaPay Invoice
+   |
+   v
+Display Payment Information
+   |
+   v
+Upload Payment Receipt
+   |
+   v
+NoaPay Reviews Payment
+   |
+   v
+Payment Confirmation
+   |
+   v
+Update Order Status
+
+مراحل پرداخت
+
+۱. کاربر ربات تلگرام را اجرا می‌کند.
+
+۲. ربات محصول تنظیم‌شده را نمایش می‌دهد.
+
+۳. کاربر تعداد موردنظر را انتخاب می‌کند.
+
+۴. برنامه مبلغ سفارش را محاسبه می‌کند.
+
+۵. سفارش در SQLite ذخیره می‌شود.
+
+۶. برنامه یک فاکتور در NoaPay ایجاد می‌کند.
+
+۷. اطلاعات پرداخت برای کاربر نمایش داده می‌شود.
+
+۸. کاربر رسید پرداخت را ارسال می‌کند.
+
+۹. برنامه رسید را برای NoaPay ارسال می‌کند.
+
+۱۰. NoaPay پرداخت را بررسی می‌کند.
+
+۱۱. NoaPay یک اعلان وب‌هوک امضاشده ارسال می‌کند.
+
+۱۲. برنامه اعتبار اعلان را بررسی می‌کند.
+
+۱۳. وضعیت فاکتور و سفارش همگام‌سازی می‌شود.
+
+۱۴. پیام تأیید پرداخت برای کاربر ارسال می‌شود.
+
+پرداخت ناقص
+
+NoaPay v2 از فرایند پرداخت ناقص پشتیبانی می‌کند.
+
+در صورت پرداخت بخشی از مبلغ فاکتور:
+
+* فاکتور نباید به‌عنوان پرداخت‌شده کامل ثبت شود.
+* مبلغ باقی‌مانده باید به کاربر نمایش داده شود.
+* رسیدهای بعدی باید به همان فاکتور متصل شوند.
+* سفارش تا زمان تأیید کامل پرداخت در وضعیت انتظار باقی بماند.
+
+⸻
+
+🔐 اتصال به NoaPay API v2
+
+این برنامه با NoaPay Custom Gateway API v2 ارتباط برقرار می‌کند.
+
+آدرس پایه:
+
+https://noapay.org
+
+بررسی قابلیت‌های API
+
+اتصال نسخه v2 باید قابلیت‌های API را از مسیر زیر بررسی کند:
+
+GET /api/v2
+
+این درخواست از الزام امضای درخواست مستثنا است.
+
+احراز هویت درخواست‌ها
+
+تمام درخواست‌های دیگر نسخه v2 باید با استفاده از کلید محرمانه NoaPay امضا شوند.
+
+هدرهای موردنیاز شامل موارد زیر هستند:
+
+X-API-Key: YOUR_API_KEY
+X-Starbot-Timestamp: 1730000000
+X-Starbot-Nonce: unique-random-nonce
+X-Starbot-Signature: v1=SIGNATURE_HEX
+
+نام دقیق هدرها باید با قرارداد اتصال NoaPay v2 مطابقت داشته باشد.
+
+ساخت درخواست Canonical
+
+امضا بر اساس اطلاعات زیر محاسبه می‌شود:
+
+timestamp
+nonce
+HTTP_METHOD
+path_with_query
+sha256_hex(raw_body)
+
+رشته Canonical با استفاده از جداکننده خط جدید ساخته می‌شود:
+
+timestamp + "\n" +
+nonce + "\n" +
+METHOD + "\n" +
+path_with_query + "\n" +
+sha256_hex(raw_body)
+
+امضای نهایی:
+
+HMAC-SHA256(webhook_secret, canonical_request)
+
+خروجی هگزادسیمال باید با قالب موردنیاز در هدر امضا ارسال شود.
+
+ایجاد فاکتور
+
+POST /api/v2/invoices
+
+امکانات ایجاد فاکتور شامل موارد زیر است:
+
+* شناسه کاربر تلگرام.
+* شناسه خارجی سفارش.
+* مبلغ به تومان.
+* قیمت‌گذاری بر اساس تعداد.
+* آدرس Callback.
+* آدرس بازگشت.
+* اطلاعات Metadata.
+* انتخاب منبع کارت.
+* تعیین رفتار در صورت وجود فاکتور باز.
+* تنظیمات کارمزد.
+
+Idempotency
+
+برای ایجاد فاکتور باید از هدر زیر استفاده شود:
+
+Idempotency-Key: unique-order-key
+
+این کلید باید برای هر عملیات منطقی منحصربه‌فرد باشد و هنگام تلاش مجدد برای همان عملیات تغییر نکند.
+
+تلاش مجدد نباید به‌صورت تصادفی فاکتور جدیدی ایجاد کند.
+
+ارسال رسید
+
+POST /api/v2/invoices/{invoice_id}/receipt
+
+فرمت‌های پشتیبانی‌شده:
+
+* JPEG
+* PNG
+* WebP
+
+حداکثر اندازه فایل در آپلود Multipart:
+
+10 MB
+
+آپلود رسید با Base64 در قالب JSON محدودیت حجم کمتری دارد و برای فایل‌های بزرگ مناسب نیست.
+
+دریافت اطلاعات فاکتور
+
+GET /api/v2/invoices/{invoice_id}
+
+برنامه باید از این مسیر برای همگام‌سازی وضعیت محلی با وضعیت ثبت‌شده در NoaPay استفاده کند.
+
+لغو فاکتور
+
+POST /api/v2/invoices/{invoice_id}/cancel
+
+لغو فاکتور تنها زمانی باید انجام شود که وضعیت فعلی فاکتور و پاسخ NoaPay اجازه این عملیات را بدهند.
+
+تغییر کارت
+
+NoaPay ممکن است امکان تغییر کارت اختصاص‌یافته به فاکتور را فراهم کند.
+
+پیش از نمایش یا اجرای این عملیات باید مقدار زیر بررسی شود:
+
+can_change_card
+
+⸻
+
+🔔 رویدادهای وب‌هوک
+
+وب‌هوک‌های NoaPay v2 شامل نسخه API و اطلاعات فاکتور هستند.
+
+نمونه ساختار رویداد:
+
+{
+  "api_version": 2,
+  "event": "invoice.confirmed",
+  "delivery_id": "delivery_123",
+  "external_ref": "order_123",
+  "invoice": {
+    "id": "invoice_123",
+    "status": "paid"
+  },
+  "paid_toman": 100000,
+  "remaining_toman": 0
+}
+
+فیلدهای دقیق هر رویداد به نوع رویداد بستگی دارند.
+
+رویدادهای مهم
+
+رویداد	توضیحات
+invoice.confirmed	پرداخت تأیید شده است
+invoice.completed	فاکتور تکمیل شده است
+invoice.updated	اطلاعات فاکتور تغییر کرده است
+invoice.rejected	رسید یا پرداخت رد شده است
+invoice.partial_payment	بخشی از مبلغ پرداخت شده است
+invoice.expired	فاکتور منقضی شده است
+invoice.cancelled	فاکتور لغو شده است
+
+قوانین پردازش وب‌هوک
+
+یک پردازشگر وب‌هوک مطمئن باید:
+
+۱. فقط متد HTTP موردانتظار را بپذیرد.
+
+۲. اندازه بدنه درخواست را محدود کند.
+
+۳. بدنه خام درخواست را بدون تغییر بخواند.
+
+۴. امضا را اعتبارسنجی کند.
+
+۵. زمان ارسال را بررسی کند.
+
+۶. از استفاده مجدد از Nonce جلوگیری کند.
+
+۷. رویدادهای تکراری را شناسایی کند.
+
+۸. شناسه فاکتور و سفارش خارجی را بررسی کند.
+
+۹. مبلغ پرداختی را اعتبارسنجی کند.
+
+۱۰. فقط تغییر وضعیت‌های معتبر را اعمال کند.
+
+۱۱. پیش از تأیید موفقیت، تغییرات را در پایگاه داده ذخیره کند.
+
+۱۲. تنها پس از پردازش ایمن، پاسخ موفقیت 2xx برگرداند.
+
+دریافت دوباره یک رویداد نباید باعث اجرای دوباره تحویل محصول یا ارسال چندباره پیام تأیید پرداخت شود.
+
+⸻
+
+📊 وضعیت‌های پرداخت
+
+NoaPay v2 از وضعیت‌های استاندارد زیر برای فاکتورها استفاده می‌کند.
+
+وضعیت	مفهوم
+awaiting_payment	در انتظار پرداخت
+under_review	رسید ارسال شده و در حال بررسی است
+paid	پرداخت تأیید شده است
+rejected	پرداخت یا رسید رد شده است
+partial_payment	بخشی از مبلغ پرداخت شده است
+expired	فاکتور منقضی شده است
+cancelled	فاکتور لغو شده است
+
+تفاوت مهم
+
+ارسال رسید به معنای تکمیل پرداخت نیست.
+
+برنامه فقط زمانی باید فاکتور را پرداخت‌شده در نظر بگیرد که NoaPay از طریق یک وب‌هوک معتبر یا پاسخ قابل اعتماد دریافت اطلاعات فاکتور، پرداخت را تأیید کرده باشد.
+
+ایمنی تغییر وضعیت
+
+برنامه باید از تغییر وضعیت‌های نامعتبر جلوگیری کند.
+
+برای مثال:
+
+* فاکتور پرداخت‌شده نباید به دلیل دریافت یک رویداد قدیمی دوباره در انتظار پرداخت قرار بگیرد.
+* فاکتور لغوشده نباید با یک اعلان قدیمی دوباره فعال شود.
+* رویداد تکراری پرداخت نباید باعث تحویل چندباره محصول شود.
+* پرداخت ناقص نباید به‌عنوان پرداخت کامل ثبت شود.
+
+⸻
+
+🛡️ امنیت
+
+امنیت اهمیت زیادی دارد؛ زیرا برنامه اطلاعات پرداخت و فایل‌های ارسالی کاربران را پردازش می‌کند.
+
+اطلاعات محرمانه API
+
+موارد زیر را هرگز مستقیماً در کد قرار ندهید:
+
+* توکن ربات تلگرام.
+* کلید API سرویس NoaPay.
+* کلید محرمانه وب‌هوک NoaPay.
+* اطلاعات محرمانه پایگاه داده.
+* سایر اطلاعات خصوصی تنظیمات.
+
+از متغیرهای محیطی یا یک سیستم امن مدیریت تنظیمات استفاده کنید.
+
+فایل .env را منتشر نکنید.
+
+امضای درخواست‌ها
+
+درخواست‌های NoaPay باید با روش امضای HMAC-SHA256 موردنیاز سرویس ارسال شوند.
+
+برنامه باید:
+
+* Nonce منحصربه‌فرد تولید کند.
+* زمان درخواست را اعتبارسنجی کند.
+* مسیر و Query String دقیق درخواست را استفاده کند.
+* بدنه خام و دقیق درخواست را هش کند.
+* امضاها را با مقایسه زمان ثابت بررسی کند.
+
+اعتبارسنجی وب‌هوک
+
+پیش از پردازش هر رویداد، امضای وب‌هوک NoaPay باید بررسی شود.
+
+برای قالب امضای وب‌هوک سبک v1 که در مستندات NoaPay توضیح داده شده است:
+
+t=<10-digit-timestamp>,v1=<64-character-hex-signature>
+
+محتوای امضاشده:
+
+timestamp + "." + raw_request_body
+
+فرایند اعتبارسنجی باید شامل موارد زیر باشد:
+
+* رد امضاهای نامعتبر.
+* رد زمان‌های خارج از محدوده مجاز.
+* محاسبه HMAC-SHA256 با کلید محرمانه تنظیم‌شده.
+* مقایسه امضا با روش Constant-Time.
+* جلوگیری از پردازش دوباره شناسه‌های تحویل.
+
+از قالب امضای متناسب با پروتکل وب‌هوک فعال استفاده کنید. قالب وب‌هوک سبک v1 را با قالب امضای درخواست‌های API v2 اشتباه نگیرید.
+
+امنیت آپلود رسید
+
+آپلود رسید باید با محدودیت‌های زیر کنترل شود:
+
+* حداکثر اندازه فایل.
+* فرمت‌های مجاز.
+* بررسی امضای واقعی فایل.
+* مدیریت امن فایل‌های موقت.
+* مسیر ذخیره‌سازی کنترل‌شده.
+* بررسی مالکیت سفارش.
+
+صرفاً به نام فایل یا MIME Type ارسال‌شده توسط کاربر تلگرام اعتماد نکنید.
+
+کنترل دسترسی تلگرام
+
+اطلاعات سفارش و فاکتور باید فقط در اختیار کاربر مربوطه یا مدیر مجاز قرار بگیرد.
+
+جزئیات خصوصی سفارش نباید در گروه‌ها افشا شوند.
+
+پردازشگرهای Callback باید موارد زیر را بررسی کنند:
+
+* ساختار داده Callback.
+* وجود سفارش.
+* مالکیت سفارش توسط کاربر.
+* وضعیت فعلی سفارش.
+
+امنیت HTTP
+
+در محیط عملیاتی از HTTPS استفاده کنید.
+
+همچنین موارد زیر باید رعایت شوند:
+
+* محدودیت زمانی درخواست‌ها.
+* محدودیت اندازه بدنه درخواست.
+* پاسخ‌های خطای کنترل‌شده.
+* محدودسازی تعداد درخواست‌ها در صورت نیاز.
+* خاموش‌شدن کنترل‌شده برنامه.
+* تنظیم امن Reverse Proxy.
+
+⸻
+
+🗄️ پایگاه داده
+
+برنامه برای ذخیره‌سازی اطلاعات از SQLite استفاده می‌کند:
+
+modernc.org/sqlite
+
+SQLite یک پایگاه داده داخلی است و به سرور پایگاه داده جداگانه نیاز ندارد.
+
+ساختارهای اصلی اطلاعات
+
+پایگاه داده باید موجودیت‌های منطقی زیر را نگهداری کند:
+
+موجودیت	کاربرد
+orders	سفارش‌ها و وضعیت آن‌ها
+deliveries	جلوگیری از پردازش دوباره وب‌هوک‌ها
+idem_keys	نگهداری اطلاعات Idempotency
+
+سفارش‌ها
+
+اطلاعات سفارش می‌تواند شامل موارد زیر باشد:
+
+* شناسه داخلی سفارش.
+* شناسه کاربر تلگرام.
+* نام محصول.
+* تعداد.
+* قیمت واحد.
+* مبلغ نهایی.
+* شناسه فاکتور NoaPay.
+* شناسه خارجی سفارش.
+* وضعیت سفارش.
+* زمان ایجاد.
+* زمان آخرین به‌روزرسانی.
+
+Deliveries
+
+اطلاعات تحویل وب‌هوک برای جلوگیری از پردازش چندباره رویدادها ذخیره می‌شود.
+
+هر شناسه تحویل باید فقط یک‌بار ثبت شود.
+
+Idempotency Records
+
+اطلاعات Idempotency از ارسال درخواست‌های تکراری و ایجاد ناخواسته چند فاکتور جلوگیری می‌کند.
+
+نکات ایمنی پایگاه داده
+
+برای استفاده عملیاتی:
+
+* فایل پایگاه داده را خارج از مسیرهای عمومی وب نگهداری کنید.
+* به‌صورت منظم نسخه پشتیبان تهیه کنید.
+* فایل پایگاه داده فعال را به‌صورت دستی ویرایش نکنید.
+* برای تغییرات مرتبط از Transaction استفاده کنید.
+* ایمنی نوشتن اطلاعات در درخواست‌های هم‌زمان را تضمین کنید.
+
+⸻
+
+🌐 مسیرهای HTTP
+
+برنامه بسته به حالت اجرای تنظیم‌شده می‌تواند مسیرهای زیر را ارائه کند.
+
+متد	مسیر	کاربرد
+POST	/tg/webhook	دریافت آپدیت‌های وب‌هوک تلگرام
+POST	/noapay/webhook	دریافت اعلان‌های پرداخت NoaPay
+GET	/healthz	بررسی سلامت سرویس
+
+بررسی سلامت
+
+نمونه درخواست:
+
+curl -i https://example.com/healthz
+
+رفتار موردانتظار: زمانی که سرویس HTTP سالم و فعال است، پاسخ موفق برگردانده شود.
+
+مسیر سلامت نباید اطلاعات محرمانه، کلیدهای API، محتوای پایگاه داده یا جزئیات داخلی خطاها را افشا کند.
+
+⸻
+
+🚀 استقرار
+
+سرور Linux
+
+ابتدا برنامه را بسازید:
+
+go build -o noapay-bot .
+
+سپس اجرا کنید:
+
+./noapay-bot
+
+برای اجرای دائمی در محیط عملیاتی، استفاده از مدیر سرویس مانند systemd پیشنهاد می‌شود.
+
+نمونه تنظیمات systemd
+
+فایل زیر را ایجاد کنید:
+
+/etc/systemd/system/noapay-bot.service
+
+نمونه محتوا:
+
+[Unit]
+Description=NoaPay Telegram Payment Bot
+After=network.target
+[Service]
+Type=simple
+WorkingDirectory=/opt/noapay-bot
+ExecStart=/opt/noapay-bot/noapay-bot
+Restart=always
+RestartSec=5
+EnvironmentFile=/opt/noapay-bot/.env
+User=bot
+Group=bot
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+[Install]
+WantedBy=multi-user.target
+
+بارگذاری مجدد تنظیمات:
+
+sudo systemctl daemon-reload
+
+فعال‌سازی سرویس:
+
+sudo systemctl enable noapay-bot
+
+اجرای سرویس:
+
+sudo systemctl start noapay-bot
+
+بررسی وضعیت:
+
+sudo systemctl status noapay-bot
+
+مشاهده گزارش‌ها:
+
+sudo journalctl -u noapay-bot -f
+
+تنظیم Nginx به‌عنوان Reverse Proxy
+
+نمونه تنظیمات:
+
+server {
+    listen 443 ssl http2;
+    server_name example.com;
+    location /noapay/webhook {
+        proxy_pass http://127.0.0.1:8080/noapay/webhook;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 10s;
+    }
+    location /tg/webhook {
+        proxy_pass http://127.0.0.1:8080/tg/webhook;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 10s;
+    }
+    location /healthz {
+        proxy_pass http://127.0.0.1:8080/healthz;
+    }
+}
+
+گواهی TLS را تنظیم کنید و ترافیک HTTP را به HTTPS هدایت کنید.
+
+فقط مسیرهایی را در دسترس عموم قرار دهید که برای استقرار شما لازم هستند.
+
+⸻
+
+📈 مانیتورینگ
+
+موارد زیر را به‌صورت منظم بررسی کنید:
+
+* راه‌اندازی و خاموش‌شدن ربات.
+* خطاهای Telegram API.
+* خطاهای NoaPay API.
+* خطاهای ایجاد فاکتور.
+* خطاهای آپلود رسید.
+* امضاهای نامعتبر وب‌هوک.
+* وب‌هوک‌های تکراری.
+* تغییر وضعیت پرداخت‌ها.
+* خطاهای Reconciliation.
+* خطاهای پایگاه داده.
+* سلامت سرور HTTP.
+
+موارد زیر را در گزارش‌ها ثبت نکنید:
+
+* توکن ربات تلگرام.
+* کلید API سرویس NoaPay.
+* کلید محرمانه وب‌هوک.
+* اطلاعات کامل پرداخت.
+* اطلاعات حساس کاربران، مگر در صورت ضرورت واقعی.
+
+⸻
+
+💾 پشتیبان‌گیری و بازیابی
+
+پایگاه داده SQLite شامل اطلاعات مهم سفارش‌ها و پرداخت‌ها است.
+
+تهیه نسخه پشتیبان
+
+پیش از کپی‌کردن پایگاه داده، ربات را متوقف کنید یا از قابلیت Online Backup در SQLite استفاده کنید.
+
+نمونه پشتیبان‌گیری در حالت توقف سرویس:
+
+cp bot.db bot.db.backup
+
+بازیابی نسخه پشتیبان
+
+ابتدا برنامه را متوقف کنید:
+
+sudo systemctl stop noapay-bot
+
+سپس نسخه پشتیبان را بازیابی کنید:
+
+cp bot.db.backup bot.db
+
+در پایان برنامه را اجرا کنید:
+
+sudo systemctl start noapay-bot
+
+نسخه‌های پشتیبان را در محلی امن نگهداری کنید و فرایند بازیابی را به‌صورت دوره‌ای آزمایش کنید.
+
+⸻
+
+🔧 عیب‌یابی
+
+ربات تلگرام پاسخ نمی‌دهد
+
+موارد زیر را بررسی کنید:
+
+* مقدار TELEGRAM_BOT_TOKEN.
+* اتصال به Telegram API.
+* مقدار BOT_MODE.
+* گزارش‌های برنامه.
+* اجرا نشدن هم‌زمان چند پردازش Polling برای یک ربات.
+
+خطای احراز هویت NoaPay
+
+موارد زیر را بررسی کنید:
+
+* مقدار NOAPAY_API_KEY.
+* مقدار NOAPAY_WEBHOOK_SECRET.
+* مجوزهای دسترسی API.
+* تولید صحیح امضای درخواست.
+* همگام بودن ساعت سرور.
+
+وب‌هوک NoaPay دریافت نمی‌شود
+
+موارد زیر را بررسی کنید:
+
+* دسترسی عمومی HTTPS.
+* مقدار NOAPAY_CALLBACK_URL.
+* تنظیمات Reverse Proxy.
+* قوانین Firewall.
+* وضعیت سرور HTTP.
+* تنظیمات Callback در NoaPay.
+
+به خاطر داشته باشید که Polling تلگرام جایگزین سرور HTTP وب‌هوک NoaPay نیست.
+
+ایجاد فاکتور با خطا مواجه می‌شود
+
+موارد زیر را بررسی کنید:
+
+* مجوزهای API Key.
+* دسترسی Custom Gateway.
+* مبلغ فاکتور.
+* فیلدهای اجباری درخواست.
+* امضای درخواست.
+* وجود فاکتور باز قبلی.
+* تداخل کلید Idempotency.
+
+آپلود رسید ناموفق است
+
+موارد زیر را بررسی کنید:
+
+* فرمت تصویر.
+* حداکثر اندازه فایل.
+* نام فیلد Multipart.
+* وضعیت فاکتور.
+* دریافت فایل از تلگرام.
+* پاسخ API سرویس NoaPay.
+
+پرداخت تأیید نمی‌شود
+
+موارد زیر را بررسی کنید:
+
+* تاریخچه تحویل وب‌هوک NoaPay.
+* اعتبارسنجی امضای وب‌هوک.
+* پاسخ دریافت اطلاعات فاکتور.
+* مبلغ پرداخت‌شده.
+* وضعیت پرداخت ناقص.
+* گزارش‌های Reconciliation.
+
+صرفاً به دلیل ادعای کاربر مبنی بر انجام کارت‌به‌کارت، فاکتور را به‌صورت دستی پرداخت‌شده ثبت نکنید.
+
+⸻
+
+🧩 شخصی‌سازی
+
+این برنامه با هدف استفاده در محصولات و سرویس‌های مختلف طراحی شده است.
+
+اطلاعات محصول
+
+موارد قابل تنظیم:
+
+* نام محصول.
+* توضیحات محصول.
+* قیمت واحد.
+* عنوان واحد پول.
+* حداقل و حداکثر تعداد سفارش.
+
+رابط کاربری تلگرام
+
+موارد قابل شخصی‌سازی:
+
+* پیام خوش‌آمدگویی.
+* دکمه‌های انتخاب محصول.
+* دستورالعمل‌های پرداخت.
+* پیام‌های ارسال رسید.
+* پیام‌های تأیید پرداخت.
+* پیام‌های خطا.
+* برچسب دکمه‌های Inline.
+
+تنظیمات پرداخت
+
+موارد قابل تنظیم:
+
+* منبع کارت NoaPay.
+* رفتار هنگام وجود فاکتور باز.
+* نحوه محاسبه کارمزد.
+* آدرس Callback.
+* تنظیمات اعتبار فاکتور، در صورت پشتیبانی API.
+
+قابلیت‌های قابل توسعه
+
+امکانات زیر می‌توانند در نسخه‌های بعدی به پروژه اضافه شوند:
+
+* چند محصول مختلف.
+* پلن‌های اشتراکی.
+* کدهای تخفیف.
+* سیستم دعوت دوستان.
+* پنل مدیریت.
+* تاریخچه سفارش‌ها.
+* گزارش فروش.
+* تحویل خودکار محصول.
+* پشتیبانی از چند زبان.
+* اتصال به چند درگاه پرداخت.
+* اعلان‌های اختصاصی کاربران.
+
+این موارد پیشنهادهایی برای توسعه هستند و به معنای پیاده‌سازی تمام آن‌ها در نسخه پایه نیستند.
+
+⸻
+
+🧪 توسعه
+
+برای قالب‌بندی کد:
+
+gofmt -w main.go
+
+بررسی وابستگی‌ها:
+
+go mod tidy
+
+تحلیل ایستای کد:
+
+go vet ./...
+
+اجرای تست‌ها:
+
+go test ./...
+
+ساخت فایل اجرایی:
+
+go build -o noapay-bot .
+
+پوشش تست پیشنهادی
+
+یک پیاده‌سازی مناسب برای محیط عملیاتی باید موارد زیر را آزمایش کند:
+
+* تولید امضای درخواست.
+* اعتبارسنجی امضای درخواست.
+* اعتبارسنجی امضای وب‌هوک.
+* انقضای Timestamp.
+* جلوگیری از استفاده مجدد از Nonce.
+* جلوگیری از پردازش تکراری Delivery.
+* Idempotency ایجاد فاکتور.
+* مالکیت سفارش.
+* مدیریت پرداخت ناقص.
+* رویدادهای تکراری پرداخت.
+* تغییر وضعیت‌های نامعتبر.
+* اعتبارسنجی اندازه رسید.
+* رفتار Transactionهای پایگاه داده.
+* عملکرد Reconciliation.
+
+⸻
+
+📚 لینک‌های کاربردی
+
+منبع	لینک
+کانال تلگرام Argn eshin	https://t.me/Argneshin
+ارتباط با DevParsi	https://t.me/DevParsi
+وب‌سایت NoaPay	https://noapay.org
+کتابخانه Telego	https://github.com/mymmrac/telego
+مستندات Go	https://go.dev/doc/
+دریافت Go	https://go.dev/dl/
+وب‌سایت SQLite	https://www.sqlite.org/
+Telegram Bot API	https://core.telegram.org/bots/api
+Telegram BotFather	https://t.me/BotFather
+
+⸻
+
+📄 مجوز
+
+این پروژه تحت مجوز GNU Affero General Public License نسخه 3.0 (AGPL-3.0) منتشر شده است.
+
+شما می‌توانید مطابق شرایط این مجوز از پروژه استفاده کنید، آن را تغییر دهید و بازتوزیع کنید.
+
+برای اطلاعات بیشتر فایل LICENSE را مطالعه کنید.
+
+⸻
+
+❤️ سازندگان و اعتبارها
+
+این پروژه با استفاده از فناوری‌های زیر ساخته شده است:
+
+* Go
+* Telego
+* SQLite
+* NoaPay
+
 <p align="center">
-
-Copyright © Argneshin
-
-𝐌𝐚𝐝𝐞 𝐰𝐢𝐭𝐡 𝐂𝐨𝐟𝐟𝐞𝐞 & 𝐂𝐨𝐝𝐞𝐝 𝐛𝐲 𝐃𝐞𝐯𝐏𝐚𝐫𝐬𝐢
-
-کانال تلگرام · پشتیبانی
-
+  <strong>𝐂𝐨𝐩𝐲𝐫𝐢𝐠𝐡𝐭 © 𝐀𝐫𝐠𝐧𝐞𝐬𝐡𝐢𝐧 · 𝐌𝐚𝐝𝐞 𝐰𝐢𝐭𝐡 𝐂𝐨𝐟𝐟𝐞𝐞 & 𝐂𝐨𝐝𝐞𝐝 𝐛𝐲 𝐃𝐞𝐯𝐏𝐚𝐫𝐬𝐢</strong>
+  <br>
+  <a href="https://t.me/Argneshin">کانال تلگرام</a>
+  ·
+  <a href="https://t.me/DevParsi">پشتیبانی</a>
 </p>
